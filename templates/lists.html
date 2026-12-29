@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% from 'ui.html' import listcards,createlist with context %}{% block title %}片单广场{% endblock %}{% block content %}
+<div class="sectionhead"><h1>片单广场</h1>{% if g.user %}<button onclick="document.querySelector('dialog').showModal()">{{icon('plus')}} 新建片单</button>
+<dialog class="panel"><button class="close soft" onclick="this.closest('dialog').close()">×</button><h2>新建片单</h2>{{createlist()}}</dialog>
+{% else %}<a class="btn" href="/login?next=/lists">登录后创建片单</a>{% endif %}</div>{{listcards(lists)}}{% endblock %}

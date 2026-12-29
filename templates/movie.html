@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% from 'ui.html' import poster,createlist with context %}{% block title %}{{m.title}}{% endblock %}
+{% block content %}<p class="crumb"><a href="/">电影库</a>　/　{{m.title}}</p>
+<section class="intro">{{poster(m)}}<div class="about"><h1>{{m.title}} <small>{{m.year}}</small></h1><div class="muted">{{m.original_title}}</div>
+<p>导演　{{m.directors}}<br>地区　{{m.region}}<br>类型　{% for t in m.tags %}<a class="link" href="{{url_for('home',tag=t)}}">{{t}}</a>　{% endfor %}</p><p>{{m.synopsis}}</p>
+<a class="link" href="https://movie.douban.com/subject/{{m.douban_id}}/" target="_blank" rel="noopener noreferrer">豆瓣 {{m.douban_score}} / 10 ↗</a></div>
+<aside class="panel stats"><strong>映集评分</strong><div class="row"><b>{{'%.2f'|format(m.average) if m.average else '—'}}</b> / 5 <small>{{m.votes}} 人评分</small></div>
+{% for n in m.distribution|reverse %}<div class="dist">{{6-loop.index}} 星 <progress max="{{m.votes or 1}}" value="{{n}}"></progress> {{n}}</div>{% endfor %}</aside></section>
+{% if g.user %}<section class="panel personal"><div class="row spread">
+<form action="/movie/{{m.id}}/status" method="post" class="row">{{token()}}
+{% for s in states %}<button class="{{'soft' if mine.state!=s}}" name="{{'remove' if mine.state==s else 'state'}}" value="{{s}}">{{'✓ ' if mine.state==s}}{{s}}</button>{% endfor %}</form>
+<form class="row stars" action="/movie/{{m.id}}/rate" method="post">{{token()}}<strong>我的评分</strong>
+<div>{% for s in range(1,6) %}<button name="stars" value="{{s}}" aria-label="{{s}} 星" class="{{'on' if s<=(mine.stars or 0)}}">★</button>{% endfor %}</div>
+{% if mine.stars %}<button name="remove" class="text" value="1">清除评分</button>{% endif %}</form>
+<button onclick="document.querySelector('dialog').showModal()">{{icon('plus')}} 加入片单</button></div>
+<form class="stack" method="post" action="/movie/{{m.id}}/review">{{token(request.path~'#reviews')}}
+<textarea placeholder="写下你的观影感受…" aria-label="短评" name="body" maxlength="500" required>{{mine.body or ''}}</textarea>
+<div class="row"><button>{{'更新短评' if mine.body else '发表短评'}}</button>{% if mine.body %}<button class="text danger" name="remove" value="1" formnovalidate onclick="return confirm('确定删除这条短评？')">删除短评</button>{% endif %}</div></form></section>
+<dialog class="panel"><button class="close soft" onclick="this.closest('dialog').close()" aria-label="关闭">×</button><h2>加入片单</h2>
+{% if lists %}<form method="post" action="/list/{{lists[0].id}}" class="stack">{{token()}}<input type="hidden" name="movie_id" value="{{m.id}}">
+<select id="choose-list" aria-label="选择片单">{% for l in lists %}<option value="{{l.id}}">{{l.title}}{{'（已加入，更新推荐语）' if l.movie_id}}</option>{% endfor %}</select>
+<input maxlength="200" name="note" placeholder="推荐语（可选）"><button>保存到片单</button></form>{% endif %}
+<details {{'open' if not lists}}><summary>新建片单</summary>{{createlist(m.id)}}</details></dialog>
+{% else %}<div class="panel row"><a class="btn" href="/login?next=/movie/{{m.id}}">登录 / 注册</a> 登录后可以标记、评分、发表短评或加入片单</div>{% endif %}
+<section id="reviews"><h2>影友短评 <small>{{reviews|length}} 条</small></h2>
+{% for r in reviews %}<article class="review"><div class="row"><a class="persona" href="/user/{{r.user_id}}"><b>{{r.nickname[0]}}</b>{{r.nickname}}</a>
+{% if r.stars %}<span class="stars">{{'★'*r.stars}}</span>{% endif %}<small>{{r.updated_at.strftime('%Y-%m-%d %H:%M')}}</small></div>
+<p>{{r.body}}</p>
+{% if g.user and g.uid!=r.user_id %}<form action="/like/{{r.id}}" method="post">{{token(request.path~'#reviews')}}<button class="text {{'link' if r.liked}}" {% if r.liked %}name="remove" value="1"{% endif %}>{{icon('like')}} {{'取消点赞' if r.liked else '有用'}} {{r.likes}}</button></form>
+{% else %}<small>有用 {{r.likes}}</small>{% endif %}</article>{% else %}<p>暂时还没有短评</p>{% endfor %}</section>{% endblock %}

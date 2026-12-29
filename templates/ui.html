@@ -1,0 +1,36 @@
+{% macro icon(name) -%}
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+{% if name=='search' %}<circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/>
+{% elif name=='prev' %}<path d="m14 6-6 6 6 6"/>
+{% elif name=='next' %}<path d="m10 6 6 6-6 6"/>
+{% elif name=='plus' %}<path d="M5 12h14M12 5v14"/>
+{% elif name=='ticket' %}<path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4Z M15 5v2m0 4v2m0 4v2"/>
+{% elif name=='like' %}<path d="M7 10v11H3V10zM7 10c4-3 4-5 5-8 4 0 3 5 2 7h5q3 0 2 4l-2 6q-.5 2-3 2H7"/>
+{% elif name=='bookmark' %}<path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/>
+{% elif name=='sort' %}<path d="M3 6h12M3 12h8M3 18h4m11-9v12m-3-3 3 3 3-3"/>
+{% endif %}</svg>{%- endmacro %}
+{% macro token(path='') %}<input type="hidden" name="csrf" value="{{g.csrf}}"><input type="hidden" name="back" value="{{path or request.full_path.rstrip('?')}}">{% endmacro %}
+{% macro poster(m) %}<img loading="lazy" class="poster" src="/static/img/{{m.poster}}" alt="{{m.title}}海报">{% endmacro %}
+{% macro card(m) %}<a class="tile" href="/movie/{{m.id}}"><div class="art">{{poster(m)}}
+<span class="badge">★ <strong>{{'%.1f'|format(m.average) if m.average else '暂无'}}</strong></span></div>
+<h3>{{m.title}}</h3><small>{{m.state ~ ' · ' if m.state else ''}}{{m.year}}　{{m.tags[:2]|join(' / ')}}</small></a>{% endmacro %}
+{% macro userlink(u) %}<a class="persona" href="/user/{{u.id}}"><b>{{u.nickname[0]}}</b>{{u.nickname}}</a>{% endmacro %}
+{% macro follow(uid,followed) %}
+{% if g.uid!=uid %}{% if g.user %}<form action="/follow/{{uid}}" method="post">{{token()}}
+<button class="{{'soft' if followed}}" {% if followed %}name="remove" value="1"{% endif %}>{{'取消关注' if followed else '＋ 关注'}}</button></form>
+{% else %}<a class="btn" href="/login?next=/user/{{uid}}">登录后关注</a>{% endif %}{% endif %}{% endmacro %}
+{% macro listcards(lists) %}<div class="collectiongrid">{% for l in lists %}
+<a href="/list/{{l.id}}" class="panel collection"><div class="covers">{% for p in l.covers[:4] %}<img src="/static/img/{{p}}" alt="">{% else %}等待加入电影{% endfor %}</div>
+<h3>{{l.title}}</h3><p>{{l.description or '暂无简介'}}</p><small>{{l.nickname}}　·　{{l.covers|length}} 部电影</small></a>
+{% else %}<p class="muted">还没有片单</p>{% endfor %}</div>{% endmacro %}
+{% macro createlist(mid=None) %}<form class="stack" action="/lists" method="post">{{token()}}
+<input required name="title" maxlength="60" placeholder="片单名称" aria-label="片单名称">
+<textarea name="description" maxlength="300" placeholder="片单简介（可选）" aria-label="片单简介"></textarea>
+{% if mid %}<input name="movie_id" type="hidden" value="{{mid}}"><input name="note" maxlength="200" placeholder="推荐语（可选）">{% endif %}
+<button>创建片单{{'并加入电影' if mid}}</button></form>{% endmacro %}
+{% macro eventsblock(events) %}
+{% for a in events %}<article class="event"><a href="/movie/{{a.movie_id}}">{{poster(a)}}</a><div>
+<a href="/user/{{a.user_id}}" class="link">{{a.nickname}}</a> {{'评价了' if a.stars else '短评了'}} <a href="/movie/{{a.movie_id}}"><strong>《{{a.title}}》</strong></a>
+{% if a.stars %}<p class="stars">{{'★'*a.stars}}{{'☆'*(5-a.stars)}}</p>{% else %}<p>{{a.body}}</p>{% endif %}
+<small>{{a.updated_at.strftime('%Y-%m-%d %H:%M')}}</small></div></article>
+{% else %}<p class="muted">暂无评分或短评动态</p>{% endfor %}{% endmacro %}

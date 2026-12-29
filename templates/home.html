@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% from 'ui.html' import card %}
+{% block content %}
+{% if featured %}
+<section class="hero" aria-label="精选推荐">
+{% for m in featured %}<article class="slide" {% if not loop.first %}hidden{% endif %}>
+<img class="back" src="/static/img/{{m.backdrop}}" alt="">
+<div class="caption"><div class="eyebrow">{{icon('ticket')}} 本期精选 <em></em> <span>SPOTLIGHT</span></div>
+<h1>{{m.title}}</h1>
+<div class="meta"><strong>★ {{m.douban_score}}</strong> 豆瓣 <i></i> {{m.year}} <i></i> {{m.tags|join(' / ')}}</div>
+<p>{{m.synopsis}}</p>
+<div class="row"><a class="btn mint" href="/movie/{{m.id}}">查看详情 {{icon('next')}}</a>
+{% if g.user %}<form action="/movie/{{m.id}}/status" method="post">{{token()}}<button class="glass" name="state" value="想看">{{icon('bookmark')}} 想看</button></form>
+{% else %}<a class="btn glass" href="/login?next=/movie/{{m.id}}">{{icon('bookmark')}} 想看</a>{% endif %}</div></div></article>{% endfor %}
+<div class="controls">{% for m in featured %}<button class="dot {{'chosen' if loop.first}}" aria-label="切换到{{m.title}}"></button>{% endfor %}
+<button class="arrow" aria-label="上一部">{{icon('prev')}}</button><button class="arrow" aria-label="下一部">{{icon('next')}}</button></div></section>
+{% endif %}
+<div class="sectionhead"><h2>{{'“'~q~'” 的搜索结果' if q else '电影库'}}<small>{{movies|length}} 部</small></h2>
+<form class="sort">{{icon('sort')}}<input type="hidden" name="q" value="{{q}}"><input type="hidden" name="tag" value="{{tag}}">
+<select name="sort" aria-label="排序" onchange="this.form.submit()">{% for v,t in [('','综合排序'),('score','本站高分'),('year','年份最新')] %}<option value="{{v}}" {{'selected' if sort==v}}>{{t}}</option>{% endfor %}</select></form></div>
+<div class="filters">
+<a class="{{'selected' if not tag}}" href="{{url_for('home',q=q,sort=sort)}}">全部</a>
+{% set top=['剧情','喜剧','爱情','科幻','动画','悬疑','犯罪','奇幻','动作','冒险'] %}
+{% for t in top %}<a class="{{'selected' if tag==t}}" href="{{url_for('home',q=q,tag=t,sort=sort)}}">{{t}}</a>{% endfor %}
+<select class="{{'selected' if tag and tag not in top}}" aria-label="更多类型" onchange="if(this.value)location.href=this.value"><option value="">更多</option>
+{% for t in tags if t.name not in top %}<option value="{{url_for('home',q=q,tag=t.name,sort=sort)}}" {{'selected' if t.name==tag}}>{{t.name}}</option>{% endfor %}</select></div>
+<div class="grid">{% for m in movies %}{{card(m)}}{% endfor %}</div>
+{% if not movies %}<div class="empty">没有匹配的电影，换个关键词或类型试试。<br><a class="link" href="/">查看全部电影</a></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% from 'ui.html' import poster with context %}{% block title %}{{item.title}}{% endblock %}{% block content %}
+<p class="crumb"><a href="/lists">片单广场</a>　/　{{item.title}}</p>
+<div class="sectionhead"><h1>{{item.title}}</h1>{% if g.uid==item.user_id %}<form action="/list/{{item.id}}" method="post" data-confirm="确定删除整个片单？">{{token()}}<button class="text danger" name="action" value="delete">删除片单</button></form>{% endif %}</div>
+<a class="link" href="/user/{{item.user_id}}">{{item.nickname}}</a>　<small>创建于 {{item.created_at.strftime('%Y-%m-%d')}}　·　{{movies|length}} 部电影</small>
+<p>{{item.description}}</p>
+{% if g.uid==item.user_id and options %}<form method="post" action="/list/{{item.id}}" class="panel row">{{token()}}
+<select name="movie_id" required aria-label="选择电影"><option value="">选择电影</option>{% for m in options %}<option value="{{m.id}}">{{m.title}}</option>{% endfor %}</select>
+<input name="note" maxlength="200" placeholder="推荐语（可选）"><button>添加电影</button></form>{% endif %}
+{% for m in movies %}<div class="event"><a href="/movie/{{m.id}}">{{poster(m)}}</a><div><h3><a href="/movie/{{m.id}}">{{m.title}}</a></h3><small>{{m.year}} · {{m.directors}}</small><p>{{m.note}}</p></div>
+{% if g.uid==item.user_id %}<form method="post" action="/list/{{item.id}}">{{token()}}<input type="hidden" name="movie_id" value="{{m.id}}"><button class="text danger" name="action" value="remove">移除</button></form>{% endif %}</div>
+{% else %}<div class="empty">片单里还没有电影</div>{% endfor %}{% endblock %}

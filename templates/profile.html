@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% from 'ui.html' import userlink,card,listcards,eventsblock,follow with context %}{% block title %}{{user.nickname}}{% endblock %}{% block content %}
+<section class="panel"><div class="row spread"><div><h2>{{user.nickname}}</h2><small>@{{user.username}}　·　{{user.created_at.strftime('%Y-%m-%d')}} 加入</small></div>
+{% if g.uid==user.id %}<form action="/logout" method="post">{{token()}}<button class="soft">退出登录</button></form>
+{% else %}{{follow(user.id,followed)}}{% endif %}</div>
+{% for label,people in [('关注',following),('粉丝',fans)] %}<details><summary>{{label}}　{{people|length}}</summary><div class="row">{% for p in people %}{{userlink(p)}}{% else %}暂无记录{% endfor %}</div></details>{% endfor %}</section>
+<h2>观影记录</h2><div class="grid">{% for m in watching %}{{card(m)}}{% else %}<p class="muted">还没有标记电影</p>{% endfor %}</div>
+<div class="sectionhead"><h2>创建的片单</h2><a class="link" href="/lists">片单广场 →</a></div>{{listcards(lists)}}
+<h2>评分与短评</h2>{{eventsblock(events)}}{% endblock %}

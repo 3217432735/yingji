@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% from 'ui.html' import poster %}{% block title %}高分榜{% endblock %}{% block content %}
+<h1>高分榜</h1><p class="muted">按映集平均分实时排序，同分时评分人数更多的电影优先。满分 5 星。</p>
+{% for m in movies %}<a class="rank" href="/movie/{{m.id}}"><b>{{'%02d'|format(loop.index)}}</b>{{poster(m)}}<div><h3>{{m.title}}</h3><small>{{m.year}}　{{m.tags|join(' / ')}}</small><p>{{m.directors}}</p></div>
+<div><strong>★ {{'%.2f'|format(m.average)}}</strong><small>{{m.votes}} 人评分</small></div></a>{% endfor %}{% endblock %}
