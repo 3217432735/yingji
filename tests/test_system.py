@@ -68,16 +68,24 @@ class System(unittest.TestCase):
         return BeautifulSoup(r.data.decode(), "html.parser")
 
     def test_01_import(self):
-        self.assertEqual(self.query("SELECT count(*) n FROM movies")["n"], 50)
-        self.assertEqual(self.query("SELECT count(*) n FROM reviews")["n"], 50)
-        self.assertEqual(self.query("SELECT count(*) n FROM ratings")["n"], 223)
+        self.assertEqual(self.query("SELECT count(*) n FROM movies")["n"], 80)
+        self.assertEqual(self.query("SELECT count(*) n FROM reviews")["n"], 80)
+        self.assertEqual(self.query("SELECT count(*) n FROM ratings")["n"], 360)
+        self.assertEqual(self.query("SELECT count(*) n FROM movie_lists")["n"], 6)
+        self.assertEqual(
+            self.query("SELECT count(*) n FROM list_items WHERE note<>''")["n"], 12
+        )
+        with closing(self.connection()) as db, db, db.cursor() as c:
+            seed(c, expand=True)
+            c.execute("SELECT count(*) AS n FROM movies")
+            self.assertEqual(c.fetchone()["n"], 80)
         self.assertEqual(
             self.query(
                 "SELECT count(*) n FROM catalog WHERE directors IS NULL OR cardinality(tags)=0"
             )["n"],
             0,
         )
-        for i in range(1, 51):
+        for i in range(1, 81):
             self.assertTrue((ROOT / f"static/img/{i}.jpg").is_file())
         self.assertIn("宫崎骏", self.page("/movie/5").text)
 
@@ -111,7 +119,16 @@ class System(unittest.TestCase):
         self.assertEqual(len(self.page("/?q=星际&tag=音乐").select(".tile")), 0)
         self.assertEqual(len(self.page("/?q=interstellar").select(".tile")), 1)
         self.assertEqual(len(self.page("/?q=%25").select(".tile")), 0)
-        self.assertEqual(len(self.page("/?sort=score").select(".tile")), 50)
+        self.assertEqual(len(self.page("/?sort=score").select(".tile")), 80)
+        home = self.page("/")
+        self.assertEqual(home.select_one(".slide h1").text, "超时空辉夜姬！")
+        self.assertEqual(home.select_one(".tile h3").text, "肖申克的救赎")
+        self.assertEqual(len(self.page("/?tag=动画").select(".tile")), 16)
+        self.assertEqual(len(self.page("/?q=新海诚").select(".tile")), 5)
+        self.assertEqual(
+            self.page("/?q=莉兹与青鸟").select_one(".tile h3").text, "利兹与青鸟"
+        )
+        self.assertEqual(len(self.page("/?tag=百合").select(".tile")), 3)
 
     def test_04_rating(self):
         self.signup("stars")
@@ -137,7 +154,7 @@ class System(unittest.TestCase):
             for n in self.page("/ranking").select(".rank strong")
         ]
         self.assertEqual(ranked, sorted(ranked, reverse=True))
-        self.assertEqual(len(ranked), 50)
+        self.assertEqual(len(ranked), 80)
 
     def test_05_review_like(self):
         uid = self.signup("writer")

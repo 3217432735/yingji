@@ -183,23 +183,29 @@ def home():
         "year": "m.year DESC,m.id",
         "score": "m.average DESC NULLS LAST,m.votes DESC,m.id",
     }.get(sort, "m.id")
+    # 两种常见译名都能检索同一部电影。
+    term = q.replace("莉兹", "利兹").replace("利茲", "利兹")
     rows = many(
         """SELECT * FROM catalog m WHERE
-        (strpos(lower(m.title),lower(%s))>0 OR strpos(lower(m.original_title),lower(%s))>0)
+        (strpos(lower(m.title),lower(%s))>0 OR strpos(lower(m.original_title),lower(%s))>0
+         OR strpos(lower(m.directors),lower(%s))>0)
         AND (%s='' OR %s=ANY(m.tags)) ORDER BY """
         + order,
+        term,
         q,
         q,
         tag,
         tag,
     )
+    picks = [37825206, 1889243, 30402296, 1293839, 27062637]
     featured = (
         []
         if q or tag or sort
         else many(
             """SELECT * FROM catalog
-        WHERE poster=ANY(%s) ORDER BY array_position(%s::text[],poster)""",
-            *([["5.jpg", "6.jpg", "45.jpg", "10.jpg", "28.jpg"]] * 2),
+        WHERE douban_id=ANY(%s) ORDER BY array_position(%s::bigint[],douban_id)""",
+            picks,
+            picks,
         )
     )
     return render_template(
@@ -312,7 +318,7 @@ def follow(uid):
 def collections(uid=None):
     return many(
         """SELECT l.*,u.nickname,ARRAY(SELECT poster FROM list_items i JOIN movies m ON m.id=i.movie_id
-        WHERE i.list_id=l.id ORDER BY added_at DESC,m.id) covers FROM movie_lists l JOIN users u ON u.id=l.user_id
+    WHERE i.list_id=l.id ORDER BY added_at DESC,m.id) covers FROM movie_lists l JOIN users u ON u.id=l.user_id
         WHERE %s IS NULL OR l.user_id=%s ORDER BY l.created_at DESC,l.id""",
         uid,
         uid,

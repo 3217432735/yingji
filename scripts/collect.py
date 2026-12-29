@@ -24,7 +24,8 @@ def parse(html):
         raise ValueError("无榜单内容，请检查页面或使用已附带的数据")
     for item in items:
         info = item.select_one(".bd p").get_text("|", strip=True).split("|")
-        year, region, tags = [s.strip() for s in info[-1].split("/")]
+        # 部分影片有多个上映日期，以右侧两段定位地区和分类。
+        year, region, tags = [s.strip() for s in info[-1].rsplit("/", 2)]
         directors = re.split(r"主演|\xa0{2,}", info[0].split(":", 1)[1])[0].split("/")
         names = [
             re.sub(r"(?<=[\u4e00-\u9fff])\s+[A-Za-z].*", "", d.strip())
@@ -44,7 +45,7 @@ def parse(html):
 def main(offline):
     CACHE.mkdir(exist_ok=True)
     rows = {}
-    for n, name in [(0, "top"), (25, "top25")]:
+    for n, name in [(0, "top"), (25, "top25"), (50, "top50")]:
         path = CACHE / (name + ".html")
         if not offline:
             if n:
@@ -55,6 +56,10 @@ def main(offline):
             path.write_bytes(response.content)
         for row in parse(path.read_bytes()):
             rows[row["douban_id"]] = row
+    # 榜外条目有独立的资料快照，若已进入榜单，优先保留采集字段。
+    extra_rows = json.loads((DATA / "supplement.json").read_text(encoding="utf8"))
+    for row in extra_rows:
+        rows.setdefault(row["douban_id"], row)
     # 依据豆瓣 ID 合并离线编辑稿，榜单顺序变化不能串片。
     edited = json.loads((DATA / "editorial.json").read_text(encoding="utf8"))
     if not set(edited).issubset({str(k) for k in rows}):

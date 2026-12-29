@@ -9,7 +9,7 @@
 <a class="brand" href="/"><img src="/static/logo.svg" alt="">映集</a>
 <nav>{% for path,name in [('/','发现电影'),('/ranking','高分榜'),('/lists','片单广场'),('/feed','关注动态')] %}
 <a class="{{'active' if request.path==path or path=='/lists' and request.path.startswith('/list/') or path=='/' and request.path.startswith('/movie/')}}" href="{{path}}">{{name}}</a>{% endfor %}</nav>
-<form class="search" action="/">{{icon('search')}}<input placeholder="搜索电影名称" aria-label="搜索电影名称" name="q" type="search" value="{{q|default('')}}" maxlength="100"></form>
+<form class="search" action="/">{{icon('search')}}<input placeholder="搜索电影或导演" aria-label="搜索电影或导演" name="q" type="search" value="{{q|default('')}}" maxlength="100"></form>
 {% if g.user %}<a class="persona" href="/user/{{g.uid}}"><b>{{g.user.nickname[0]}}</b><span>{{g.user.nickname}}</span></a>
 {% else %}<a class="btn" href="/login?next={{request.full_path|urlencode}}">登录<span> / 注册</span></a>{% endif %}
 </div></header>

@@ -30,32 +30,83 @@ def connect(database="yingji"):
     )
 
 
-def seed(c):
-    """仅向新建的空表导入，全部使用 RETURNING 获得真实主键。"""
+THEMES = [
+    (
+        "她们之间的留白",
+        "从月读的舞台到北宇治的音乐教室，听她们把心意藏进歌里、画里和信里。",
+        [
+            (37825206, "故事从竹取物语借来一个开头，把结局的决定权交给了彩叶和辉夜。"),
+            (27062637, "请戴上耳机，从第一声脚步听到最后一声。"),
+            (26999591, "花坛离跑道只有几步，毕业后要走的路却远得多。"),
+            (30257175, "留意两个人互相观察的小动作，再回头看看那幅画。"),
+            (10757577, "同一场餐厅里的告别，开头和结尾看起来截然不同。"),
+            (1421278, "喜欢她们在舞池里终于不再四处张望的那一刻。"),
+            (33420285, "写信的人、署名的人和收信的人，谁先读懂了谁？"),
+        ],
+    ),
+    (
+        "新海诚的晴雨表",
+        "从一列雪夜慢车开始，沿着雨声、彗星和云隙里的光，看五次相遇与告别。",
+        [
+            (2043546, "雪把一段普通的车程拉成了整个冬天。"),
+            (20470074, "雨停了，凉亭里的两个人还会再见吗？"),
+            (26683290, "把注意力留给绳结、掌心和那几分钟的黄昏。"),
+            (30402296, "站在屋顶看雨云裂开，再想想一座城和一个人的分量。"),
+            (35371261, "每次关上门之前，听一听废墟里曾经的日常。"),
+        ],
+    ),
+]
+
+
+def seed(c, *, expand=False):
+    """新库完整导入。旧库用豆瓣 ID 识别新增条目，不重建已有互动。"""
     rows = json.loads((ROOT / "data/movies.json").read_text(encoding="utf8"))
 
     def insert(sql, args):
         c.execute(sql + " RETURNING id", args)
         return c.fetchone()["id"]
 
-    users = []
-    for i, name in enumerate(
-        ["林间放映员", "阿岚", "冬眠的鲸", "橘子汽水", "三月来信", "远山"]
-    ):
-        users.append(
-            insert(
-                "INSERT INTO users(username,nickname,password_hash,is_demo) VALUES(%s,%s,%s,true)",
-                (f"film{i + 1}", name, generate_password_hash("yingji2026")),
-            )
-        )
     directors, tags, movies = {}, {}, {}
+    existing = {}
+    if expand:
+        c.execute("SELECT douban_id,id FROM movies")
+        existing = {r["douban_id"]: r["id"] for r in c.fetchall()}
+        # 只升级本项目的首批片库，不向任意非空库中写入演示数据。
+        if not all(m["douban_id"] in existing for m in rows[:50]):
+            return
+        if all(m["douban_id"] in existing for m in rows):
+            return
+        c.execute(
+            "SELECT id FROM users WHERE is_demo AND username ~ '^film[1-6]$' ORDER BY username"
+        )
+        users = [u["id"] for u in c.fetchall()]
+        if len(users) != 6:
+            raise ValueError("原演示账号不完整，请核对后再升级片库")
+        c.execute("SELECT id,name FROM tags")
+        tags = {r["name"]: r["id"] for r in c.fetchall()}
+        c.execute("SELECT id,name FROM directors ORDER BY id DESC")
+        directors = {r["name"]: r["id"] for r in c.fetchall()}
+    else:
+        users = []
+        for i, name in enumerate(
+            ["林间放映员", "阿岚", "冬眠的鲸", "橘子汽水", "三月来信", "远山"]
+        ):
+            users.append(
+                insert(
+                    "INSERT INTO users(username,nickname,password_hash,is_demo) VALUES(%s,%s,%s,true)",
+                    (f"film{i + 1}", name, generate_password_hash("yingji2026")),
+                )
+            )
     for i, m in enumerate(rows):
+        if m["douban_id"] in existing:
+            continue
         mid = insert(
             """INSERT INTO movies(douban_id,title,original_title,year,region,synopsis,douban_score,poster,backdrop)
             VALUES (%(douban_id)s,%(title)s,%(original_title)s,%(year)s,%(region)s,%(synopsis)s,%(douban_score)s,%(poster)s,%(backdrop)s)""",
             m,
         )
         movies[m["title"]] = mid
+        existing[m["douban_id"]] = mid
         for order, d in enumerate(m["directors"], 1):
             if d not in directors:
                 directors[d] = insert("INSERT INTO directors(name) VALUES(%s)", (d,))
@@ -80,6 +131,29 @@ def seed(c):
                       SELECT %s,%s,%s,ts,ts FROM (SELECT now()-%s*interval '1 hour' ts) x""",
             (users[i % 6], mid, m["review"], 2 * i + 1),
         )
+    if not expand:
+        _original_lists(c, users, movies, insert)
+    for owner, (title, description, entries) in zip(users[4:], THEMES):
+        if not all(k in existing for k, _ in entries):
+            continue
+        c.execute(
+            "SELECT 1 FROM movie_lists WHERE user_id=%s AND title=%s", (owner, title)
+        )
+        if c.fetchone():
+            continue
+        lid = insert(
+            "INSERT INTO movie_lists(user_id,title,description,created_at) VALUES(%s,%s,%s,clock_timestamp())",
+            (owner, title, description),
+        )
+        for pos, (key, note) in enumerate(entries):
+            c.execute(
+                """INSERT INTO list_items(list_id,movie_id,note,added_at)
+                         VALUES(%s,%s,%s,now()-%s*interval '1 second')""",
+                (lid, existing[key], note, pos),
+            )
+
+
+def _original_lists(c, users, movies, insert):
     for i, (title, desc, names) in enumerate(
         [
             (
@@ -137,8 +211,7 @@ def initialize():
         if not c.fetchone()["table_name"]:
             c.execute((ROOT / "schema.sql").read_text(encoding="utf8"))
         c.execute("SELECT count(*) AS n FROM movies")
-        if not c.fetchone()["n"]:
-            seed(c)
+        seed(c, expand=bool(c.fetchone()["n"]))
         c.execute("SELECT count(*) AS n FROM catalog")
         print("Movies:", c.fetchone()["n"])
 
