@@ -19,6 +19,8 @@ app.config.update(
     CONNECT=connect,
 )
 STATES = ["想看", "在看", "看过"]
+PAGE_SIZE = 24
+FEED_PAGE = 20
 
 
 def sql(query, params=()):
@@ -59,6 +61,13 @@ def back():
     if not re.fullmatch(r"/(?!/)[^\\\r\n]*", target):
         return "/"
     return target
+
+
+def page_arg():
+    raw = request.args.get("page", "")
+    if raw.isascii() and raw.isdecimal() and 0 < int(raw) < 100000:
+        return int(raw)
+    return 1
 
 
 def done(message, path=None):
@@ -174,6 +183,27 @@ def logout():
     return done("已退出登录", "/")
 
 
+@app.post("/settings")
+def settings():
+    if request.form.get("action") == "password":
+        row = one("SELECT password_hash FROM users WHERE id=%s", g.uid)
+        new = request.form.get("password", "")
+        if not check_password_hash(row["password_hash"], request.form.get("current", "")):
+            return done("当前密码不正确", f"/user/{g.uid}")
+        if not 8 <= len(new) <= 128:
+            return done("新密码至少 8 位", f"/user/{g.uid}")
+        sql(
+            "UPDATE users SET password_hash=%s WHERE id=%s",
+            (generate_password_hash(new), g.uid),
+        )
+        return done("密码已修改", f"/user/{g.uid}")
+    sql(
+        "UPDATE users SET nickname=%s WHERE id=%s",
+        (field("nickname", 30), g.uid),
+    )
+    return done("昵称已修改", f"/user/{g.uid}")
+
+
 @app.get("/")
 def home():
     q = request.args.get("q", "").strip()[:100]
@@ -185,17 +215,19 @@ def home():
     }.get(sort, "m.id")
     # 两种常见译名都能检索同一部电影。
     term = q.replace("莉兹", "利兹").replace("利茲", "利兹")
-    rows = many(
-        """SELECT * FROM catalog m WHERE
+    where = """FROM catalog m WHERE
         (strpos(lower(m.title),lower(%s))>0 OR strpos(lower(m.original_title),lower(%s))>0
          OR strpos(lower(m.directors),lower(%s))>0)
-        AND (%s='' OR %s=ANY(m.tags)) ORDER BY """
-        + order,
-        term,
-        q,
-        q,
-        tag,
-        tag,
+        AND (%s='' OR %s=ANY(m.tags))"""
+    filters = (term, q, q, tag, tag)
+    total = one("SELECT count(*) AS n " + where, *filters)["n"]
+    pages = max(1, -(-total // PAGE_SIZE))
+    page = min(page_arg(), pages)
+    rows = many(
+        "SELECT * " + where + " ORDER BY " + order + " LIMIT %s OFFSET %s",
+        *filters,
+        PAGE_SIZE,
+        (page - 1) * PAGE_SIZE,
     )
     picks = [37825206, 1889243, 30402296, 1293839, 27062637]
     featured = (
@@ -216,6 +248,9 @@ def home():
         tag=tag,
         sort=sort,
         featured=featured,
+        total=total,
+        page=page,
+        pages=pages,
     )
 
 
@@ -387,25 +422,32 @@ def change_list(lid):
         ON CONFLICT(list_id,movie_id) DO UPDATE SET note=excluded.note""",
             (lid, number("movie_id"), field("note", 200, True)),
         )
+    elif action == "edit":
+        sql(
+            "UPDATE movie_lists SET title=%s,description=%s WHERE id=%s",
+            (field("title", 60), field("description", 300, True), lid),
+        )
+        return done("片单信息已更新", f"/list/{lid}")
     else:
         abort(400)
     return done("片单已更新", f"/list/{lid}")
 
 
-def activity(uid, feed=False):
+def activity(uid, feed=False, limit=None, offset=0):
     condition = (
         "a.user_id IN (SELECT followed_id FROM follows WHERE follower_id=%s)"
         if feed
         else "a.user_id=%s"
     )
-    return many(
+    query = (
         """SELECT a.*,m.title,m.poster,u.nickname FROM activities a JOIN movies m ON m.id=a.movie_id
         JOIN users u ON u.id=a.user_id WHERE """
         + condition
         + " ORDER BY a.updated_at DESC,a.movie_id DESC"
-        + (" LIMIT 100" if feed else ""),
-        uid,
     )
+    if limit is None:
+        return many(query, uid)
+    return many(query + " LIMIT %s OFFSET %s", uid, limit, offset)
 
 
 @app.get("/user/<int:uid>")
@@ -448,4 +490,17 @@ def feed():
         g.uid,
         g.uid,
     )
-    return render_template("feed.html", events=activity(g.uid, True), people=people)
+    total = one(
+        """SELECT count(*) AS n FROM activities WHERE user_id IN (
+        SELECT followed_id FROM follows WHERE follower_id=%s)""",
+        g.uid,
+    )["n"]
+    pages = max(1, -(-total // FEED_PAGE))
+    page = min(page_arg(), pages)
+    return render_template(
+        "feed.html",
+        events=activity(g.uid, True, FEED_PAGE, (page - 1) * FEED_PAGE),
+        people=people,
+        page=page,
+        pages=pages,
+    )

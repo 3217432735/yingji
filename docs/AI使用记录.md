@@ -4,7 +4,7 @@
 > 项目名称：映集 Yingji —— 基于 PostgreSQL 的电影评分与兴趣社区  
 > 开发工具：Codex Desktop（OpenAI），客户端版本 0.180.0-alpha.5.1，会话模型 Codex（GPT-6）  
 > 开发日期：2026-12-29  
-> 成品仓库：`C:\Users\Administrator\Documents\ChatGPT\数据库\yingji`；首版：本地 Git 提交 `c23e337`  
+> 在线仓库：https://github.com/3217432735/yingji；首版：本地 Git 提交 `c23e337`  
 > 记录人：项目开发者本人（以下用“我”表示）
 
 ## 0. 协作方式说明

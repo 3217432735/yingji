@@ -14,7 +14,7 @@
 <div class="controls">{% for m in featured %}<button class="dot {{'chosen' if loop.first}}" aria-label="切换到{{m.title}}"></button>{% endfor %}
 <button class="arrow" aria-label="上一部">{{icon('prev')}}</button><button class="arrow" aria-label="下一部">{{icon('next')}}</button></div></section>
 {% endif %}
-<div class="sectionhead"><h2>{{'“'~q~'” 的搜索结果' if q else '电影库'}}<small>{{movies|length}} 部</small></h2>
+<div class="sectionhead"><h2>{{'“'~q~'” 的搜索结果' if q else '电影库'}}<small>{{total}} 部</small></h2>
 <form class="sort">{{icon('sort')}}<input type="hidden" name="q" value="{{q}}"><input type="hidden" name="tag" value="{{tag}}">
 <select name="sort" aria-label="排序" onchange="this.form.submit()">{% for v,t in [('','综合排序'),('score','本站高分'),('year','年份最新')] %}<option value="{{v}}" {{'selected' if sort==v}}>{{t}}</option>{% endfor %}</select></form></div>
 <div class="filters">
@@ -25,4 +25,7 @@
 {% for t in tags if t.name not in top %}<option value="{{url_for('home',q=q,tag=t.name,sort=sort)}}" {{'selected' if t.name==tag}}>{{t.name}}</option>{% endfor %}</select></div>
 <div class="grid">{% for m in movies %}{{card(m)}}{% endfor %}</div>
 {% if not movies %}<div class="empty">没有匹配的电影，换个关键词或类型试试。<br><a class="link" href="/">查看全部电影</a></div>{% endif %}
+{% if pages>1 %}<nav class="pager" aria-label="分页">
+{% if page>1 %}<a href="{{url_for('home',q=q,tag=tag,sort=sort,page=page-1)}}">上一页</a>{% endif %}<span>{{page}} / {{pages}}</span>
+{% if page<pages %}<a href="{{url_for('home',q=q,tag=tag,sort=sort,page=page+1)}}">下一页</a>{% endif %}</nav>{% endif %}
 {% endblock %}

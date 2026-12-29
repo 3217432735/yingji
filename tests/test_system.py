@@ -119,7 +119,10 @@ class System(unittest.TestCase):
         self.assertEqual(len(self.page("/?q=星际&tag=音乐").select(".tile")), 0)
         self.assertEqual(len(self.page("/?q=interstellar").select(".tile")), 1)
         self.assertEqual(len(self.page("/?q=%25").select(".tile")), 0)
-        self.assertEqual(len(self.page("/?sort=score").select(".tile")), 80)
+        self.assertEqual(len(self.page("/?sort=score").select(".tile")), 24)
+        self.assertEqual(self.page("/").select_one(".sectionhead small").text, "80 部")
+        self.assertEqual(len(self.page("/?page=4").select(".tile")), 8)
+        self.assertEqual(len(self.page("/?page=99").select(".tile")), 8)
         home = self.page("/")
         self.assertEqual(home.select_one(".slide h1").text, "超时空辉夜姬！")
         self.assertEqual(home.select_one(".tile h3").text, "肖申克的救赎")
@@ -215,6 +218,9 @@ class System(unittest.TestCase):
         self.assertIn("我的周末", self.page("/lists").text)
         self.assertIn("我的周末", self.page(f"/user/{uid}").text)
         self.post("/list/1", 403, action="delete")
+        self.post("/list/1", 403, action="edit", title="越权")
+        self.post(url, action="edit", title="周末重编", description="改过的简介")
+        self.assertIn("改过的简介", self.page(url).text)
         self.post("/list/1", 403, movie_id=1)
         self.post(url, movie_id=1, action="remove")
         self.assertNotIn("第一部", self.page(url).text)
@@ -258,6 +264,41 @@ class System(unittest.TestCase):
         self.assertIsNone(
             self.query("SELECT 1 FROM movie_lists WHERE title='一次失败'")
         )
+
+
+    def test_11_settings(self):
+        self.post("/register", username="setter", nickname="旧名字", password="setter-pass-1")
+        self.client.get("/")
+        with self.client.session_transaction() as s:
+            uid = s["uid"]
+        self.post("/settings", nickname="新名字")
+        self.assertIn("新名字", self.page(f"/user/{uid}").text)
+        self.post("/settings", 400, nickname="  ")
+        old = self.query("SELECT password_hash FROM users WHERE id=%s", (uid,))[
+            "password_hash"
+        ]
+        self.post(
+            "/settings", action="password", current="not-my-pass", password="newpass123"
+        )
+        self.assertEqual(
+            self.query("SELECT password_hash FROM users WHERE id=%s", (uid,))[
+                "password_hash"
+            ],
+            old,
+        )
+        self.post(
+            "/settings", action="password", current="setter-pass-1", password="newpass123"
+        )
+        self.assertNotEqual(
+            self.query("SELECT password_hash FROM users WHERE id=%s", (uid,))[
+                "password_hash"
+            ],
+            old,
+        )
+        self.post("/logout")
+        self.client.get("/")
+        self.post("/login", username="setter", password="newpass123")
+        self.assertIn("退出登录", self.page(f"/user/{uid}").text)
 
 
 if __name__ == "__main__":

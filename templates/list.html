@@ -1,8 +1,11 @@
-{% extends 'base.html' %}{% from 'ui.html' import poster with context %}{% block title %}{{item.title}}{% endblock %}{% block content %}
+{% extends 'base.html' %}{% from 'ui.html' import poster,token with context %}{% block title %}{{item.title}}{% endblock %}{% block content %}
 <p class="crumb"><a href="/lists">片单广场</a>　/　{{item.title}}</p>
 <div class="sectionhead"><h1>{{item.title}}</h1>{% if g.uid==item.user_id %}<form action="/list/{{item.id}}" method="post" data-confirm="确定删除整个片单？">{{token()}}<button class="text danger" name="action" value="delete">删除片单</button></form>{% endif %}</div>
 <a class="link" href="/user/{{item.user_id}}">{{item.nickname}}</a>　<small>创建于 {{item.created_at.strftime('%Y-%m-%d')}}　·　{{movies|length}} 部电影</small>
 <p>{{item.description}}</p>
+{% if g.uid==item.user_id %}<details><summary>编辑片单信息</summary><form method="post" action="/list/{{item.id}}" class="row">{{token()}}
+<input type="hidden" name="action" value="edit"><input required name="title" maxlength="60" value="{{item.title}}" aria-label="片单名称">
+<input name="description" maxlength="300" value="{{item.description}}" placeholder="片单简介（可选）" aria-label="片单简介"><button>保存</button></form></details>{% endif %}
 {% if g.uid==item.user_id and options %}<form method="post" action="/list/{{item.id}}" class="panel row">{{token()}}
 <select name="movie_id" required aria-label="选择电影"><option value="">选择电影</option>{% for m in options %}<option value="{{m.id}}">{{m.title}}</option>{% endfor %}</select>
 <input name="note" maxlength="200" placeholder="推荐语（可选）"><button>添加电影</button></form>{% endif %}

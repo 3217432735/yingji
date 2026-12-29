@@ -1,3 +1,6 @@
 {% extends 'base.html' %}{% from 'ui.html' import eventsblock,userlink,follow with context %}{% block title %}关注动态{% endblock %}{% block content %}
-<h1>关注动态</h1><div class="feed"><div>{{eventsblock(events)}}</div><aside class="panel"><h3>发现影友</h3>
+<h1>关注动态</h1><div class="feed"><div>{{eventsblock(events)}}
+{% if pages>1 %}<nav class="pager" aria-label="分页">
+{% if page>1 %}<a href="{{url_for('feed',page=page-1)}}">上一页</a>{% endif %}<span>{{page}} / {{pages}}</span>
+{% if page<pages %}<a href="{{url_for('feed',page=page+1)}}">下一页</a>{% endif %}</nav>{% endif %}</div><aside class="panel"><h3>发现影友</h3>
 {% for p in people %}<div class="row spread">{{userlink(p)}}{{follow(p.id,false)}}</div>{% else %}<p>已关注全部影友</p>{% endfor %}</aside></div>{% endblock %}
